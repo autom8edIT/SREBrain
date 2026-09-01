@@ -1,0 +1,17 @@
+*.exe
+*.obj
+*.pdb
+*.test
+bin/
+build/
+coverage/
+dist/
+logs/
+out/
+target/
+tmp/
+.env
+.idea/
+.vscode/
+__pycache__/
+node_modules/

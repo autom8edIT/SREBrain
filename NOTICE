@@ -1,0 +1,9 @@
+SREBrain
+Copyright 2026 Joel Larsson
+
+The architecture and operational safety model evolved from concepts developed
+in usrname1git/GodBrain, source revision
+67c12db038f4f6bede871da27c9e3c70b142c0af.
+
+The initial SREBrain implementation is newly authored and does not vendor source
+code or dependencies from GodBrain or its third-party components.
