@@ -63,6 +63,10 @@ func (b *ReadOnly) Diagnostics() []core.Diagnostic {
 	return diagnostics
 }
 
+func (b *ReadOnly) Actions() []core.Action {
+	return nil
+}
+
 func (b *ReadOnly) Diagnose(ctx context.Context, check string) (core.Evidence, error) {
 	command, ok := b.commands[check]
 	if !ok {

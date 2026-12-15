@@ -14,14 +14,16 @@ testable engineering contract:
 |---|---|---|
 | Platform-agnostic core | Policy, evidence, and verification do not depend on one operating system | Implemented |
 | Model-agnostic operation | Diagnosis and authorization work without an LLM | Implemented |
-| Diagnose before repair | Read-only checks identify the failed layer before mutation is considered | Initial Windows and Linux catalogs |
-| Allowlisted execution | Every action must be a named, reviewed operation | Interface defined; mutation disabled |
-| Postcondition verification | An action cannot succeed without checking the intended outcome | Planned |
-| Rollback on failed verification | A failed or missing verifier restores the previous state | Planned |
-| Immutable evidence | Diagnostic output receives a content hash and timestamped receipt | Implemented |
-| Candidate versus verified knowledge | New claims remain candidates until explicitly promoted | Planned |
-| Windows and Linux backends | Both implement the same operational contract | Read-only diagnostics |
-| No paid CLI or GUI dependency | The system builds and runs from source using standard OS tools | Implemented |
+| Diagnose before repair | Layered `X + Y = Z` read-only checks isolate the failed layer first | 11 Windows & 10 Linux checks |
+| Allowlisted execution | Every action must be a named, checked-in operation with strict target validation | Implemented (`dns-flush`, `service-recover`) |
+| Postcondition verification | An action cannot succeed without checking the intended outcome | Implemented (fail-closed) |
+| Rollback on failed verification | A failed or missing verifier restores the previous state | Implemented (`service-recover`) |
+| Scoped execution leases | Wall-clock and max-run capped leases bound every mutating call | Implemented (`lease grant/revoke`) |
+| Immutable hash-chained audit | Every diagnostic and execution produces SHA-256 receipts & tamper-evident JSONL chain | Implemented (`audit verify`) |
+| Windows and Linux backends | Both implement the same operational contract and pass CI | Implemented |
+| No paid CLI or GUI dependency | Single static binary built from Go stdlib (`v*` GitHub Releases) | Implemented |
+
+See [METHODOLOGY.md](METHODOLOGY.md) for the `X + Y = Z` layer-isolation workflow.
 
 ## Why
 
@@ -36,31 +38,28 @@ detect -> diagnose -> plan -> authorize -> apply -> verify -> record
 The verifier is part of the operation. A successful process exit is not enough
 if the original incident remains.
 
-## Current release
+## Current release (v0.2)
 
-The first release establishes the cross-platform boundary:
-
-- a shared Go contract for diagnostics, plans, application, rollback, and
-  evidence;
-- fixed, read-only diagnostic catalogs for Windows and Linux;
-- no shell construction from user or model text;
-- SHA-256 receipts for exact diagnostic output;
-- explicit failure for every mutation request;
-- CI on Windows and Linux.
-
-No automatic repair ships yet. Mutation will be added one named action at a
-time, together with fixtures, an allowlist entry, a postcondition check, and a
-rollback implementation.
+- **Layered `X + Y = Z` diagnostics** across hardware/RF (`wifi-bt-radio`), TCP/IP & NIC bindings (`icmp-loopback`, `nic-tcpip`, `routes`), DNS (`dns`, `dns-self`), and OS/provider health (`failed-services`, `wmi-health` / `systemd-health`, `listeners`, `os`);
+- **No shell construction** from user or model text; targets are strictly regex-validated;
+- **Allowlisted verified actions** (`dns-flush`, `service-recover`) with fail-closed postcondition checks and automatic rollback on failed verification;
+- **Scoped execution leases** (`minutes` + `max-runs` caps) and a **SHA-256 hash-chained audit ledger** (`srebrain audit verify`);
+- **Cross-platform CI & GitHub Releases** (`windows-amd64` + `linux-amd64` + `SHA256SUMS.txt`).
 
 ## Quick start
 
-Requires Go 1.26.5 or later.
+Requires Go 1.26.5 or later (or download prebuilt binaries from GitHub Releases).
 
 ```powershell
 go test ./...
 go build ./cmd/srebrain
 .\srebrain.exe list
-.\srebrain.exe diagnose os
+.\srebrain.exe diagnose icmp-loopback
+.\srebrain.exe diagnose nic-tcpip
+.\srebrain.exe plan -action dns-flush -reasoning "dns-self failed while icmp-loopback passed"
+.\srebrain.exe lease grant -actions dns-flush -minutes 5 -max-runs 1 -reasoning "scoped dns flush"
+.\srebrain.exe apply -action dns-flush -reasoning "dns-self failed while icmp-loopback passed" -lease <lease-id>
+.\srebrain.exe audit verify
 ```
 
 On Linux:
@@ -96,14 +95,14 @@ See [SECURITY.md](SECURITY.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Platform status
 
-| Backend | Diagnose | Plan | Apply | Verify and rollback |
-|---|---:|---:|---:|---:|
-| Windows | Read-only catalog | Disabled | Disabled | Not yet implemented |
-| Linux | Read-only catalog | Disabled | Disabled | Not yet implemented |
+| Backend | Diagnose (`X + Y = Z`) | Plan & Lease | Allowlisted Apply | Verify & Rollback |
+|---|---|---|---|---|
+| Windows | 11 read-only probes | Implemented | `dns-flush`, `service-recover` | Fail-closed + SHA-256 audit |
+| Linux | 10 read-only probes | Implemented | `dns-flush`, `service-recover` | Fail-closed + SHA-256 audit |
 
-Linux remediation will remain disabled until each action has deterministic
-fixtures and a verifier. The first candidates will be bounded service, DNS, and
-package-state corrections rather than broad repair scripts.
+Every mutating action is added one named operation at a time with strict target
+validation, a mandatory postcondition check, rollback support, and offline
+unit fixtures.
 
 ## Origin
 
